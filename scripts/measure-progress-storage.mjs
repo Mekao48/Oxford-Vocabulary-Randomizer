@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const appPath = path.join(root, "oxford_5000_vocabulary_flashcard.html");
+const appPath = path.join(root, "public", "index.html");
 const html = fs.readFileSync(appPath, "utf8");
 const helpersStart = html.indexOf("    function createShuffleSeed()");
 const helpersEnd = html.indexOf("    function speakCurrentWord(e)", helpersStart);
