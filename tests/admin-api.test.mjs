@@ -43,6 +43,40 @@ async function withAdminConfig(callback) {
   }
 }
 
+test("admin session reports missing environment requirements", () => {
+  const previous = {
+    nodeEnv: process.env.NODE_ENV,
+    password: process.env.ADMIN_PASSWORD,
+    secret: process.env.ADMIN_SESSION_SECRET
+  };
+  process.env.NODE_ENV = "production";
+  process.env.ADMIN_PASSWORD = "short";
+  process.env.ADMIN_SESSION_SECRET = "also-short";
+
+  try {
+    const response = createResponse();
+    adminSessionHandler({
+      method: "POST",
+      headers: {},
+      body: { password: "anything" }
+    }, response);
+    const payload = JSON.parse(response.body);
+    assert.equal(response.statusCode, 503);
+    assert.match(payload.error, /ADMIN_PASSWORD must be at least 16 characters/);
+    assert.match(payload.error, /ADMIN_SESSION_SECRET must be at least 32 characters/);
+    assert.doesNotMatch(payload.error, /short|anything/);
+  } finally {
+    for (const [key, value] of Object.entries({
+      NODE_ENV: previous.nodeEnv,
+      ADMIN_PASSWORD: previous.password,
+      ADMIN_SESSION_SECRET: previous.secret
+    })) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+});
+
 test("admin password creates a signed HttpOnly session cookie", async () => withAdminConfig(async () => {
   const response = createResponse();
   adminSessionHandler({
@@ -87,6 +121,19 @@ test("admin vocabulary API rejects requests without an admin session", async () 
   assert.equal(response.statusCode, 401);
 });
 
+test("admin vocabulary API requires an admin session for CSV imports", async () => {
+  const response = createResponse();
+  await adminVocabulariesHandler({
+    method: "POST",
+    headers: {
+      origin: "https://example.test",
+      host: "example.test"
+    },
+    body: { csv: "word,meaning\nadapt,change" }
+  }, response);
+  assert.equal(response.statusCode, 401);
+});
+
 test("admin vocabulary API rejects invalid fields before database access", async () => withAdminConfig(async () => {
   const loginResponse = createResponse();
   adminSessionHandler({
@@ -107,4 +154,27 @@ test("admin vocabulary API rejects invalid fields before database access", async
     body: { word: "", meaning: "meaning" }
   }, response);
   assert.equal(response.statusCode, 400);
+}));
+
+test("admin vocabulary API rejects invalid CSV rows before database access", async () => withAdminConfig(async () => {
+  const loginResponse = createResponse();
+  adminSessionHandler({
+    method: "POST",
+    headers: {},
+    body: { password: "test-admin-password" }
+  }, loginResponse);
+  const cookie = loginResponse.headers["set-cookie"].split(";")[0];
+
+  const response = createResponse();
+  await adminVocabulariesHandler({
+    method: "POST",
+    headers: {
+      origin: "https://example.test",
+      host: "example.test",
+      cookie
+    },
+    body: { csv: "word,meaning\nadapt," }
+  }, response);
+  assert.equal(response.statusCode, 400);
+  assert.match(JSON.parse(response.body).error, /word และ meaning/);
 }));

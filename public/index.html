@@ -288,40 +288,16 @@
               class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <button type="submit" class="w-full py-3 rounded-xl text-sm font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition">เข้าสู่ระบบผู้ดูแล</button>
           </form>
-          <form id="formAddVocab" class="hidden space-y-3">
+          <form id="formImportCsv" class="hidden space-y-3">
             <div>
-              <label for="adminWord" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">คำศัพท์ *</label>
-              <input id="adminWord" name="word" required maxlength="150" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700" />
+              <label for="inputVocabularyCsv" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">ไฟล์คำศัพท์ CSV</label>
+              <input id="inputVocabularyCsv" type="file" accept=".csv,text/csv" required
+                class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700" />
+              <p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">ต้องมีคอลัมน์ word และ meaning; รองรับไฟล์ไม่เกิน 1 MB และ 1,000 รายการ</p>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label for="adminPronunciation" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">คำอ่าน</label>
-                <input id="adminPronunciation" name="pronunciation" maxlength="200" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700" />
-              </div>
-              <div>
-                <label for="adminPartOfSpeech" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">ชนิดคำ</label>
-                <input id="adminPartOfSpeech" name="part_of_speech" maxlength="50" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700" />
-              </div>
-            </div>
-            <div>
-              <label for="adminMeaning" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">ความหมาย *</label>
-              <textarea id="adminMeaning" name="meaning" required maxlength="2000" rows="2" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
-            </div>
-            <div>
-              <label for="adminExampleEn" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">ตัวอย่างภาษาอังกฤษ</label>
-              <textarea id="adminExampleEn" name="example_en" maxlength="2000" rows="2" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
-            </div>
-            <div>
-              <label for="adminExampleTh" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">คำแปลตัวอย่าง</label>
-              <textarea id="adminExampleTh" name="example_th" maxlength="2000" rows="2" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
-              <label for="adminExamplePhrases" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">ประโยคตัวอย่างเพิ่มเติม (แยกบรรทัดละประโยค)</label>
-              <textarea id="adminExamplePhrases" name="example_phrases" maxlength="4000" rows="4" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
-              <label for="adminExampleTranslations" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">คำแปลประโยคเพิ่มเติม (เรียงตามประโยคตัวอย่าง)</label>
-              <textarea id="adminExampleTranslations" name="example_translations" maxlength="4000" rows="4" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
-            </div>
-            <button type="submit" class="w-full py-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">เพิ่มคำศัพท์ (ID ถัดไป)</button>
-            <button id="btnAdminLogout" type="button" class="w-full py-2 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">ออกจากระบบผู้ดูแล</button>
+            <button type="submit" class="w-full py-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">อัปโหลด CSV</button>
           </form>
+          <button id="btnAdminLogout" type="button" class="hidden w-full mt-3 py-2 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">ออกจากระบบผู้ดูแล</button>
         </div>
       </div>
 
@@ -424,7 +400,8 @@
       btnAdminAction: document.getElementById("btnAdminAction"),
       formAdminLogin: document.getElementById("formAdminLogin"),
       inputAdminPassword: document.getElementById("inputAdminPassword"),
-      formAddVocab: document.getElementById("formAddVocab"),
+      formImportCsv: document.getElementById("formImportCsv"),
+      inputVocabularyCsv: document.getElementById("inputVocabularyCsv"),
       btnAdminLogout: document.getElementById("btnAdminLogout"),
 
       // Auth Inputs
@@ -1043,7 +1020,8 @@
     function updateAdminModalView() {
       const canManage = state.user === "admin" && state.adminAuthenticated;
       el.formAdminLogin.classList.toggle("hidden", canManage);
-      el.formAddVocab.classList.toggle("hidden", !canManage);
+      el.formImportCsv.classList.toggle("hidden", !canManage);
+      el.btnAdminLogout.classList.toggle("hidden", !canManage);
     }
 
     async function refreshAdminSession() {
@@ -1212,28 +1190,32 @@
         }
       });
 
-      el.formAddVocab.addEventListener("submit", async (e) => {
+      el.formImportCsv.addEventListener("submit", async (e) => {
         e.preventDefault();
-        const formData = new FormData(el.formAddVocab);
-        const vocabulary = Object.fromEntries(formData.entries());
         try {
+          const file = el.inputVocabularyCsv.files[0];
+          if (!file) throw new Error("กรุณาเลือกไฟล์ CSV");
+          if (!file.name.toLowerCase().endsWith(".csv")) throw new Error("กรุณาเลือกไฟล์นามสกุล .csv");
+          if (file.size > 1024 * 1024) throw new Error("ไฟล์ CSV ต้องมีขนาดไม่เกิน 1 MB");
+
           const response = await fetch("/api/admin/vocabularies", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(vocabulary)
+            body: JSON.stringify({ csv: await file.text() })
           });
           const result = await response.json();
           if (response.status === 401) {
             state.adminAuthenticated = false;
             updateAdminModalView();
           }
-          if (!response.ok) throw new Error(result.error || "เพิ่มคำศัพท์ไม่สำเร็จ");
-          el.formAddVocab.reset();
-          showToast(`เพิ่มคำศัพท์สำเร็จ (ID #${result.vocabulary.id})`, "success");
+          if (!response.ok) throw new Error(result.error || "นำเข้า CSV ไม่สำเร็จ");
+          el.formImportCsv.reset();
+          showToast(`นำเข้าคำศัพท์ ${result.imported} รายการสำเร็จ`, "success");
+          if (result.warning) showToast(result.warning, "warning");
           const reloaded = await loadCloudDataAndProgress();
           if (!reloaded) showToast("เพิ่มคำสำเร็จ แต่โหลดคลังใหม่ไม่สำเร็จ", "warning");
         } catch (err) {
-          showToast(err.message || "เพิ่มคำศัพท์ไม่สำเร็จ", "error");
+          showToast(err.message || "นำเข้า CSV ไม่สำเร็จ", "error");
         }
       });
 

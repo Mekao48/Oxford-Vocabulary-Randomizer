@@ -26,12 +26,12 @@ function sendJson(res, status, payload) {
   res.end(JSON.stringify(payload));
 }
 
-async function readJsonBody(req) {
+async function readJsonBody(req, maxBytes = 16 * 1024) {
   let body = "";
   for await (const chunk of req) {
     body += chunk;
-    if (Buffer.byteLength(body) > 16 * 1024) {
-      throw new Error("Request body exceeds 16 KB.");
+    if (Buffer.byteLength(body) > maxBytes) {
+      throw new Error(`Request body exceeds ${maxBytes} bytes.`);
     }
   }
   req.body = body ? JSON.parse(body) : {};
@@ -76,7 +76,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === "/api/admin/vocabularies") {
     try {
-      if (req.method === "POST") await readJsonBody(req);
+      if (req.method === "POST") await readJsonBody(req, 3 * 1024 * 1024);
       return await adminVocabulariesHandler(req, res);
     } catch (error) {
       return sendJson(res, 400, { error: error.message });

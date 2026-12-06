@@ -1,6 +1,8 @@
 import {
   clearAdminSessionCookie,
+  isLocalDevelopmentRequest,
   isAdminSessionValid,
+  LOCAL_ADMIN_SESSION_SECRET,
   matchesSecret,
   sendJson,
   setAdminSessionCookie
@@ -12,13 +14,26 @@ export default function handler(req, res) {
     return sendJson(res, 200, { authenticated: false });
   }
 
+  const isLocal = isLocalDevelopmentRequest(req);
   const sessionSecret = process.env.ADMIN_SESSION_SECRET || "";
-  if ((process.env.ADMIN_PASSWORD || "").length < 16 || sessionSecret.length < 32) {
-    return sendJson(res, 503, { error: "Admin access is not configured on the server." });
+  const configurationErrors = [];
+  if ((process.env.ADMIN_PASSWORD || "").length < 16) {
+    configurationErrors.push("ADMIN_PASSWORD must be at least 16 characters");
   }
+  if (sessionSecret.length < 32) {
+    configurationErrors.push("ADMIN_SESSION_SECRET must be at least 32 characters");
+  }
+  const configured = configurationErrors.length === 0;
+  const configurationError = `Admin access is not configured: ${configurationErrors.join("; ")}.`;
 
   if (req.method === "GET") {
-    return sendJson(res, 200, { authenticated: isAdminSessionValid(req, sessionSecret) });
+    if (!configured && !isLocal) {
+      return sendJson(res, 503, { error: configurationError });
+    }
+    return sendJson(res, 200, {
+      authenticated: isAdminSessionValid(req, sessionSecret) ||
+        (isLocal && isAdminSessionValid(req, LOCAL_ADMIN_SESSION_SECRET))
+    });
   }
 
   if (req.method !== "POST") {
@@ -27,6 +42,15 @@ export default function handler(req, res) {
   }
 
   const password = req.body && typeof req.body.password === "string" ? req.body.password : "";
+  if (isLocal && password === "admin") {
+    setAdminSessionCookie(req, res, LOCAL_ADMIN_SESSION_SECRET);
+    return sendJson(res, 200, { authenticated: true });
+  }
+
+  if (!configured) {
+    return sendJson(res, 503, { error: configurationError });
+  }
+
   if (!matchesSecret(password, process.env.ADMIN_PASSWORD)) {
     return sendJson(res, 401, { error: "รหัสผู้ดูแลระบบไม่ถูกต้อง" });
   }
