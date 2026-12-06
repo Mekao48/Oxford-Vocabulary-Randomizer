@@ -7,7 +7,9 @@ const MAX_LENGTHS = {
   part_of_speech: 50,
   meaning: 2000,
   example_en: 2000,
-  example_th: 2000
+  example_th: 2000,
+  example_phrases: 4000,
+  example_translations: 4000
 };
 
 function normalizeText(body, field) {
@@ -51,6 +53,12 @@ export default async function handler(req, res) {
       return sendJson(res, 400, { error: `ข้อมูลช่อง ${field} ยาวเกินไปหรือไม่ถูกต้อง` });
     }
   }
+  word.example_phrases = word.example_phrases
+    ? word.example_phrases.split(/\r?\n/).map((phrase) => phrase.trim()).filter(Boolean)
+    : [];
+  word.example_translations = word.example_translations
+    ? word.example_translations.split(/\r?\n/).map((translation) => translation.trim())
+    : [];
   if (!word.word || !word.meaning) {
     return sendJson(res, 400, { error: "กรุณากรอกคำศัพท์และความหมาย" });
   }
@@ -62,7 +70,7 @@ export default async function handler(req, res) {
     const { data, error } = await client
       .from("vocabularies")
       .insert(word)
-      .select("id, word, pronunciation, part_of_speech, meaning, example_en, example_th")
+      .select("id, word, pronunciation, part_of_speech, meaning, example_en, example_th, example_phrases, example_translations")
       .single();
 
     if (error) {

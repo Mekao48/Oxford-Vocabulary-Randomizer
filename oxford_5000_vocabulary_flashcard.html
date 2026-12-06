@@ -215,8 +215,11 @@
           class="selectable-text text-lg sm:text-2xl font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
           —
         </p>
+        <button id="btnRandomExample" type="button" class="hidden mt-3 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-600 dark:text-indigo-300 bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950 dark:hover:bg-indigo-900 transition">
+          สุ่มประโยคอื่น
+        </button>
         <div class="w-12 h-0.5 bg-slate-200 dark:bg-slate-800 mx-auto my-3 rounded-full"></div>
-        <p id="wordExampleTh"
+        <p id="wordExampleTh" hidden
           class="selectable-text text-base sm:text-xl font-normal text-slate-600 dark:text-slate-300 leading-relaxed">
           —
         </p>
@@ -311,6 +314,10 @@
             <div>
               <label for="adminExampleTh" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">คำแปลตัวอย่าง</label>
               <textarea id="adminExampleTh" name="example_th" maxlength="2000" rows="2" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
+              <label for="adminExamplePhrases" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">ประโยคตัวอย่างเพิ่มเติม (แยกบรรทัดละประโยค)</label>
+              <textarea id="adminExamplePhrases" name="example_phrases" maxlength="4000" rows="4" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
+              <label for="adminExampleTranslations" class="block text-xs font-bold text-slate-600 dark:text-slate-400 mb-1">คำแปลประโยคเพิ่มเติม (เรียงตามประโยคตัวอย่าง)</label>
+              <textarea id="adminExampleTranslations" name="example_translations" maxlength="4000" rows="4" class="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700"></textarea>
             </div>
             <button type="submit" class="w-full py-3 rounded-xl text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition">เพิ่มคำศัพท์ (ID ถัดไป)</button>
             <button id="btnAdminLogout" type="button" class="w-full py-2 rounded-xl text-sm font-semibold text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40">ออกจากระบบผู้ดูแล</button>
@@ -368,6 +375,7 @@
     const state = {
       supabase: null,
       user: null,
+      usernames: [],
       adminAuthenticated: false,
       sharedWords: [],
       words: [],
@@ -377,6 +385,7 @@
       shuffleSeed: null,
       vocabularySignature: null,
       currentWord: null,
+      currentExampleIndex: 0,
       progressSave: Promise.resolve()
     };
 
@@ -406,6 +415,7 @@
       wordMeaning: document.getElementById("wordMeaning"),
       wordExampleEn: document.getElementById("wordExampleEn"),
       wordExampleTh: document.getElementById("wordExampleTh"),
+      btnRandomExample: document.getElementById("btnRandomExample"),
 
       // Modals
       modalAuth: document.getElementById("modalAuth"),
@@ -665,6 +675,66 @@
     // =========================================================================
     // 6. NON-REPEATING RANDOM ENGINE & RENDERING
     // =========================================================================
+    function hashText(value) {
+      let hash = 2166136261;
+      for (let i = 0; i < value.length; i++) {
+        hash = Math.imul(hash ^ value.charCodeAt(i), 16777619);
+      }
+      return hash >>> 0;
+    }
+
+    function getAssignedExampleIndex(wordObj, phraseCount) {
+      if (!state.user || phraseCount < 2) return Math.floor(Math.random() * phraseCount);
+
+      const users = [...new Set([...state.usernames, state.user].map((username) => username.toLowerCase()))];
+      const rankedUsers = users
+        .map((username) => ({ username, rank: hashText(`${wordObj.id}:${username}`) }))
+        .sort((a, b) => a.rank - b.rank || (a.username < b.username ? -1 : a.username > b.username ? 1 : 0));
+      const userRank = rankedUsers.findIndex((entry) => entry.username === state.user.toLowerCase());
+      const wordOffset = hashText(String(wordObj.id)) % phraseCount;
+      return (userRank + wordOffset) % phraseCount;
+    }
+
+    function renderExamplePhrase(wordObj, index = null) {
+      const phrases = Array.isArray(wordObj.example_phrases)
+        ? wordObj.example_phrases.filter((phrase) => typeof phrase === "string" && phrase.trim())
+        : [];
+      if (phrases.length === 0 && wordObj.example_en) phrases.push(wordObj.example_en);
+      if (phrases.length === 0) {
+        el.wordExampleEn.textContent = "";
+        el.wordExampleTh.hidden = true;
+        el.btnRandomExample.classList.add("hidden");
+        return;
+      }
+
+      const selectedIndex = index === null
+        ? getAssignedExampleIndex(wordObj, phrases.length)
+        : index;
+      const selectedPhrase = phrases[selectedIndex];
+      const translations = Array.isArray(wordObj.example_translations) ? wordObj.example_translations : [];
+      const selectedTranslation = translations.length > 0
+        ? translations[selectedIndex] || ""
+        : selectedPhrase === wordObj.example_en ? wordObj.example_th || "" : "";
+      state.currentExampleIndex = selectedIndex;
+      el.wordExampleEn.textContent = selectedPhrase;
+      el.wordExampleTh.textContent = selectedTranslation;
+      el.wordExampleTh.hidden = !selectedTranslation;
+      el.btnRandomExample.classList.toggle("hidden", phrases.length < 2);
+    }
+
+    function randomizeCurrentExample() {
+      if (!state.currentWord) return;
+      const phrases = Array.isArray(state.currentWord.example_phrases)
+        ? state.currentWord.example_phrases.filter((phrase) => typeof phrase === "string" && phrase.trim())
+        : [];
+      if (phrases.length === 0 && state.currentWord.example_en) phrases.push(state.currentWord.example_en);
+      if (phrases.length < 2) return;
+
+      let nextIndex = Math.floor(Math.random() * (phrases.length - 1));
+      if (nextIndex >= state.currentExampleIndex) nextIndex++;
+      renderExamplePhrase(state.currentWord, nextIndex);
+    }
+
     function renderWordCard(wordObj) {
       if (!wordObj) return;
       state.currentWord = wordObj;
@@ -684,8 +754,7 @@
       el.wordEnglish.textContent = wordObj.word;
       el.wordReading.textContent = wordObj.pronunciation || "-";
       el.wordMeaning.textContent = wordObj.meaning || "-";
-      el.wordExampleEn.textContent = wordObj.example_en || "";
-      el.wordExampleTh.textContent = wordObj.example_th || "";
+      renderExamplePhrase(wordObj);
     }
 
     function showCompletedState() {
@@ -875,7 +944,7 @@
       while (keepFetching) {
         const { data, error } = await state.supabase
           .from("vocabularies")
-          .select("id, word, pronunciation, part_of_speech, meaning, example_en, example_th")
+          .select("id, word, pronunciation, part_of_speech, meaning, example_en, example_th, example_phrases, example_translations")
           .order("id", { ascending: true })
           .range(from, from + pageSize - 1);
 
@@ -910,6 +979,13 @@
         if (!state.user) {
           return true;
         }
+
+        const { data: userRows, error: usersError } = await state.supabase
+          .from("username_vocab_progress")
+          .select("username")
+          .order("username", { ascending: true });
+        if (usersError) throw usersError;
+        state.usernames = [...new Set([...(userRows || []).map((row) => row.username), state.user])];
 
         const { data: progress, error } = await state.supabase
           .from("username_vocab_progress")
@@ -1026,6 +1102,7 @@
 
       // Audio Pronunciation
       document.getElementById("btnSpeak").addEventListener("click", speakCurrentWord);
+      el.btnRandomExample.addEventListener("click", randomizeCurrentExample);
 
       // Reset Cycle Buttons
       document.getElementById("btnResetCycle").addEventListener("click", (e) => {
@@ -1090,6 +1167,7 @@
 
         const previousUser = state.user;
         state.user = username;
+        if (!state.supabase) state.usernames = [username];
         localStorage.removeItem(LS_KEYS.USERNAME);
         if (previousUser === "admin" && username !== "admin") {
           state.adminAuthenticated = false;

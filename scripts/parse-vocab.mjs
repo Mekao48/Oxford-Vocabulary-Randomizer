@@ -11,6 +11,11 @@ const HEADER_ALIASES = {
   example: "example_en",
   example_th: "example_th",
   example_translation: "example_th",
+  example_translations: "example_translations",
+  example_phrases: "example_phrases",
+  example_phrase: "example_phrases",
+  example_sentences: "example_phrases",
+  example_sentence: "example_phrases",
 };
 
 export function stripBom(text) {
@@ -50,6 +55,40 @@ function explicitId(value) {
 }
 
 export function normalizeWord(item, fallbackId = null) {
+  const rawPhrases = item.example_phrases ?? item.example_sentences ?? [];
+  let examplePhrases = rawPhrases;
+  if (!Array.isArray(rawPhrases)) {
+    const phraseText = String(rawPhrases).trim();
+    if (phraseText.startsWith("[")) {
+      examplePhrases = JSON.parse(phraseText);
+      if (!Array.isArray(examplePhrases)) {
+        throw new Error("example_phrases ต้องเป็นรายการประโยค");
+      }
+    } else {
+      examplePhrases = phraseText ? phraseText.split(/\r?\n|\s*\|\s*/) : [];
+    }
+  }
+
+  const rawTranslations = item.example_translations ?? [];
+  let exampleTranslations = rawTranslations;
+  if (!Array.isArray(rawTranslations)) {
+    const translationText = String(rawTranslations).trim();
+    if (translationText.startsWith("[")) {
+      exampleTranslations = JSON.parse(translationText);
+      if (!Array.isArray(exampleTranslations)) {
+        throw new Error("example_translations ต้องเป็นรายการคำแปล");
+      }
+    } else {
+      exampleTranslations = translationText ? translationText.split(/\r?\n|\s*\|\s*/) : [];
+    }
+  }
+
+  const normalizedPhrases = examplePhrases.map((phrase) => String(phrase).trim());
+  const normalizedTranslations = exampleTranslations.map((translation) => String(translation).trim());
+  const pairedExamples = normalizedPhrases
+    .map((phrase, index) => ({ phrase, translation: normalizedTranslations[index] || "" }))
+    .filter((example) => example.phrase);
+
   return {
     id: explicitId(item.id) ?? (fallbackId || null),
     word: String(item.word ?? "").trim(),
@@ -58,6 +97,8 @@ export function normalizeWord(item, fallbackId = null) {
     meaning: String(item.meaning ?? item.translation ?? "").trim(),
     example_en: String(item.example_en ?? item.example ?? "").trim(),
     example_th: String(item.example_th ?? item.example_translation ?? "").trim(),
+    example_phrases: pairedExamples.map((example) => example.phrase),
+    example_translations: pairedExamples.map((example) => example.translation),
   };
 }
 
@@ -90,6 +131,20 @@ export function parseVocabularyText(rawText, limit = 5000) {
     const firstCols = parseCsvLine(lines[0]);
     const hasHeader = firstCols.some((col) => col.replace(/^\uFEFF/, "").trim().toLowerCase() === "word");
     const indexMap = hasHeader ? headerIndexMap(firstCols) : null;
+    const exampleEnIndexes = hasHeader
+      ? getNumberedColumnIndexes(firstCols, "example_en", indexMap.example_en)
+      : [];
+    const exampleThIndexes = hasHeader
+      ? getNumberedColumnIndexes(firstCols, "example_th", indexMap.example_th)
+      : [];
+    const examplePhraseIndexes = hasHeader
+      ? firstCols.reduce((indexes, col, index) => {
+        const key = col.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+        if (/^example_(?:en_)?(?:phrase|phrases|sentence|sentences)_?\d+$/.test(key) ||
+            /^example_\d+$/.test(key)) indexes.push(index);
+        return indexes;
+      }, [])
+      : [];
     const startIdx = hasHeader ? 1 : 0;
 
     for (let i = startIdx; i < lines.length; i++) {
@@ -98,6 +153,12 @@ export function parseVocabularyText(rawText, limit = 5000) {
         const raw = {};
         for (const [field, index] of Object.entries(indexMap)) {
           raw[field] = cols[index] ?? "";
+        }
+        if (exampleEnIndexes.length > 1 || (exampleEnIndexes.length === 1 && exampleEnIndexes[0] !== indexMap.example_en)) {
+          raw.example_phrases = exampleEnIndexes.map((index) => cols[index] ?? "");
+          raw.example_translations = exampleThIndexes.map((index) => cols[index] ?? "");
+        } else if (examplePhraseIndexes.length > 0) {
+          raw.example_phrases = examplePhraseIndexes.map((index) => cols[index] ?? "");
         }
         parsedList.push(normalizeWord(raw));
       } else if (cols[0]) {
@@ -120,6 +181,21 @@ export function parseVocabularyText(rawText, limit = 5000) {
   return validWords;
 }
 
+function getNumberedColumnIndexes(headers, field, baseIndex) {
+  const numbered = headers.reduce((columns, header, index) => {
+    const key = header.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const match = key.match(new RegExp(`^${field}_(\\d+)$`));
+    if (match) columns.push({ number: Number(match[1]), index });
+    return columns;
+  }, []);
+
+  if (baseIndex !== undefined) numbered.push({ number: 1, index: baseIndex });
+  return numbered
+    .sort((a, b) => a.number - b.number || a.index - b.index)
+    .filter((column, index, columns) => index === 0 || column.number !== columns[index - 1].number)
+    .map((column) => column.index);
+}
+
 export function toDbRow(word) {
   const row = {
     word: word.word,
@@ -128,6 +204,8 @@ export function toDbRow(word) {
     meaning: word.meaning,
     example_en: word.example_en,
     example_th: word.example_th,
+    example_phrases: word.example_phrases,
+    example_translations: word.example_translations,
   };
   if (explicitId(word.id)) row.id = word.id;
   return row;

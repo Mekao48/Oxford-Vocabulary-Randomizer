@@ -1,5 +1,5 @@
 -- Oxford 5000 Vocab
--- Column names match oxford_5000_vocab_1000.csv:
+-- Column names match oxford_vocabulary_1_to_500.csv:
 -- id, word, pronunciation, part_of_speech, meaning, example_en, example_th
 -- Safe to run more than once in the Supabase SQL Editor.
 
@@ -11,8 +11,14 @@ create table if not exists public.vocabularies (
   meaning text not null default '',
   example_en text not null default '',
   example_th text not null default '',
+  example_phrases text[] not null default '{}',
+  example_translations text[] not null default '{}',
   created_at timestamptz not null default now()
 );
+
+alter table public.vocabularies
+  add column if not exists example_phrases text[] not null default '{}',
+  add column if not exists example_translations text[] not null default '{}';
 
 -- Upgrade an older table that used reading / pos.
 do $$

@@ -26,7 +26,7 @@ Each username gets a stable randomized word order from a saved shuffle seed. Pro
 
    The service-role key bypasses row-level security. It is read only by the server-side admin API and local seed script; never expose it in browser code or use a `NEXT_PUBLIC_` prefix. The public Supabase URL and anon key are generated into the browser bundle.
 
-4. Validate the CSV and import its 1,000 vocabulary rows into the shared Supabase vocabulary table:
+4. Validate the CSV and import its 500 vocabulary rows into the shared Supabase vocabulary table:
 
    ```sh
    npm run check:csv
@@ -59,12 +59,14 @@ The service-role key is available to Vercel serverless functions but is never bu
 
 ## Administrative CSV import
 
-The server-side seed script maps CSV columns by header. The supplied file uses:
+The server-side seed script maps CSV columns by header. `oxford_5000_words_1_500.csv` currently uses:
 
 ```text
-id,word,pronunciation,part_of_speech,meaning,example_en,example_th
+id,word,pronunciation,part_of_speech,meaning,example_en,example_th,example_en_2,example_th_2,example_en_3,example_th_3,example_en_4,example_th_4,example_en_5,example_th_5
 ```
 
-Update `oxford_5000_vocab_1000.csv`, run `npm run check:csv`, then run `npm run seed` from a trusted administrator machine. The seed script preserves CSV IDs, upserts records into Supabase, and resets the identity sequence to the highest imported ID. Alternatively, sign in with username `admin`, authenticate with `ADMIN_PASSWORD`, and use **เพิ่มคำศัพท์**; the server omits the ID so PostgreSQL assigns the next identity value.
+The numbered `example_en_N` and `example_th_N` columns are imported as aligned arrays, so the selected English sentence displays its matching Thai translation. The app assigns phrases across known usernames so users get distinct phrases when possible and phrase counts stay balanced when there are more users than examples; users can also reroll. Run `supabase/schema.sql` again on existing projects to add the phrase and translation columns before seeding.
+
+Run `npm run check:csv`, then `npm run seed` from a trusted administrator machine. The seed script preserves CSV IDs, upserts records into Supabase, and resets the identity sequence to the highest imported ID. Alternatively, sign in with username `admin`, authenticate with `ADMIN_PASSWORD`, and use **เพิ่มคำศัพท์**; the server omits the ID so PostgreSQL assigns the next identity value.
 
 Run `npm run measure:progress` to compare approximate serialized Supabase progress-row sizes for the old ID-array format and the chunk format.
