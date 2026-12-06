@@ -1,0 +1,19 @@
+{
+  "name": "english-vocab-randomizer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/write-config.js && node scripts/prepare-public.js",
+    "dev": "npm run build && node scripts/dev-server.mjs",
+    "seed": "node scripts/seed.mjs",
+    "check:csv": "node scripts/seed.mjs --check",
+    "measure:progress": "node scripts/measure-progress-storage.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.8"
+  },
+  "devDependencies": {
+    "serve": "^14.2.8"
+  }
+}
