@@ -43,7 +43,7 @@ async function withAdminConfig(callback) {
   }
 }
 
-test("admin session reports missing environment requirements", () => {
+test("admin session gives a user-friendly message when access is not ready", () => {
   const previous = {
     nodeEnv: process.env.NODE_ENV,
     password: process.env.ADMIN_PASSWORD,
@@ -62,8 +62,8 @@ test("admin session reports missing environment requirements", () => {
     }, response);
     const payload = JSON.parse(response.body);
     assert.equal(response.statusCode, 503);
-    assert.match(payload.error, /ADMIN_PASSWORD must be at least 16 characters/);
-    assert.match(payload.error, /ADMIN_SESSION_SECRET must be at least 32 characters/);
+    assert.match(payload.error, /ระบบผู้ดูแลยังไม่พร้อมใช้งาน/);
+    assert.doesNotMatch(payload.error, /ADMIN_PASSWORD|ADMIN_SESSION_SECRET/);
     assert.doesNotMatch(payload.error, /short|anything/);
   } finally {
     for (const [key, value] of Object.entries({
@@ -176,5 +176,5 @@ test("admin vocabulary API rejects invalid CSV rows before database access", asy
     body: { csv: "word,meaning\nadapt," }
   }, response);
   assert.equal(response.statusCode, 400);
-  assert.match(JSON.parse(response.body).error, /word และ meaning/);
+  assert.match(JSON.parse(response.body).error, /คำศัพท์และความหมาย/);
 }));

@@ -62,7 +62,7 @@ export function normalizeWord(item, fallbackId = null) {
     if (phraseText.startsWith("[")) {
       examplePhrases = JSON.parse(phraseText);
       if (!Array.isArray(examplePhrases)) {
-        throw new Error("example_phrases ต้องเป็นรายการประโยค");
+        throw new Error("ประโยคตัวอย่างต้องระบุเป็นรายการประโยค");
       }
     } else {
       examplePhrases = phraseText ? phraseText.split(/\r?\n|\s*\|\s*/) : [];
@@ -76,7 +76,7 @@ export function normalizeWord(item, fallbackId = null) {
     if (translationText.startsWith("[")) {
       exampleTranslations = JSON.parse(translationText);
       if (!Array.isArray(exampleTranslations)) {
-        throw new Error("example_translations ต้องเป็นรายการคำแปล");
+        throw new Error("คำแปลประโยคตัวอย่างต้องระบุเป็นรายการคำแปล");
       }
     } else {
       exampleTranslations = translationText ? translationText.split(/\r?\n|\s*\|\s*/) : [];
@@ -115,18 +115,23 @@ function headerIndexMap(cols) {
 export function parseVocabularyText(rawText, limit = 5000) {
   const trimmed = stripBom(String(rawText ?? "")).trim();
   if (!trimmed) {
-    throw new Error("กรุณาวางข้อมูลหรือเลือกไฟล์คำศัพท์ก่อนนำเข้า");
+    throw new Error("กรุณาเลือกไฟล์รายการคำศัพท์ก่อนนำเข้า");
   }
 
   let parsedList = [];
 
   if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
-    const json = JSON.parse(trimmed);
+    let json;
+    try {
+      json = JSON.parse(trimmed);
+    } catch {
+      throw new Error("รูปแบบไฟล์ไม่ถูกต้อง กรุณาตรวจสอบข้อมูลแล้วลองอีกครั้ง");
+    }
     const arr = Array.isArray(json) ? json : [json];
     parsedList = arr.map((item) => normalizeWord(item));
   } else {
     const lines = trimmed.split(/\r?\n/).filter((line) => line.trim().length > 0);
-    if (lines.length === 0) throw new Error("ไม่พบข้อมูลในไฟล์ CSV");
+    if (lines.length === 0) throw new Error("ไม่พบข้อมูลในไฟล์รายการคำศัพท์");
 
     const firstCols = parseCsvLine(lines[0]);
     const hasHeader = firstCols.some((col) => col.replace(/^\uFEFF/, "").trim().toLowerCase() === "word");
@@ -176,7 +181,7 @@ export function parseVocabularyText(rawText, limit = 5000) {
 
   const validWords = parsedList.filter((word) => word.word.length > 0).slice(0, limit);
   if (validWords.length === 0) {
-    throw new Error("ไม่พบรายการคำศัพท์ที่ถูกต้อง (ต้องมีฟิลด์ word อย่างน้อย 1 คำ)");
+    throw new Error("ไม่พบคำศัพท์ในไฟล์ กรุณาตรวจสอบว่ามีคอลัมน์ word และมีข้อมูลอย่างน้อย 1 รายการ");
   }
   return validWords;
 }

@@ -16,15 +16,8 @@ export default function handler(req, res) {
 
   const isLocal = isLocalDevelopmentRequest(req);
   const sessionSecret = process.env.ADMIN_SESSION_SECRET || "";
-  const configurationErrors = [];
-  if ((process.env.ADMIN_PASSWORD || "").length < 16) {
-    configurationErrors.push("ADMIN_PASSWORD must be at least 16 characters");
-  }
-  if (sessionSecret.length < 32) {
-    configurationErrors.push("ADMIN_SESSION_SECRET must be at least 32 characters");
-  }
-  const configured = configurationErrors.length === 0;
-  const configurationError = `Admin access is not configured: ${configurationErrors.join("; ")}.`;
+  const configured = (process.env.ADMIN_PASSWORD || "").length >= 16 && sessionSecret.length >= 32;
+  const configurationError = "ระบบผู้ดูแลยังไม่พร้อมใช้งาน กรุณาติดต่อผู้ดูแลเว็บไซต์";
 
   if (req.method === "GET") {
     if (!configured && !isLocal) {
@@ -38,7 +31,7 @@ export default function handler(req, res) {
 
   if (req.method !== "POST") {
     res.setHeader("Allow", "GET, POST, DELETE");
-    return sendJson(res, 405, { error: "Method not allowed." });
+    return sendJson(res, 405, { error: "ไม่สามารถดำเนินการได้ กรุณาลองใหม่อีกครั้ง" });
   }
 
   const password = req.body && typeof req.body.password === "string" ? req.body.password : "";
